@@ -118,25 +118,54 @@ def build_image_prompt(spec: CreativeSpec) -> str:
     prompt = f"""Wide establishing shot, eye level. A {persona.age_band} year old {gender_term} with {expression}.
 
 CAMERA & FRAMING:
-{cinematography}, 9:16 vertical portrait format.
-Static locked-off shot, slight natural vignette.
+{cinematography}. Vertical 9:16 portrait.
+Arm’s-length front-facing smartphone selfie.
+Slightly off-center framing with mild handheld tilt.
+Static shot, no cinematic camera movement.
+Subtle natural vignette from phone lens.
 
 LIGHTING:
-{lighting}
-Color palette: {color_palette}.
+{lighting}. Ambient household lighting only.
+No key light, no fill light, no rim light.
+Color palette: {color_palette}. Slightly warm auto white balance.
 
 SUBJECT:
-Looking directly at camera, {product_placement}natural relaxed body language.
-Authentic smartphone selfie aesthetic.
+Looking directly into the phone camera.
+{product_placement} held casually, not presented.
+Relaxed posture, shoulders not squared.
+Natural facial asymmetry, expression mid-thought.
+Authentic everyday smartphone selfie.
 
 BACKGROUND:
-{setting_desc}, soft bokeh depth of field.
-Practical elements visible but blurred.
+{setting_desc}.
+Real domestic environment, not staged.
+Background softly blurred from phone depth,
+with mild edge haloing and imperfect separation.
+Practical elements visible but unfocused.
+
+IMAGE CHARACTERISTICS:
+Front-facing smartphone camera optics.
+Mild wide-angle distortion and edge stretch.
+Slight digital noise in midtones.
+Minor exposure inconsistency and focus falloff.
+No artificial sharpening or beauty processing.
 
 STYLE:
-Photorealistic UGC aesthetic, iPhone capture quality.
-Slight film grain for authenticity, not polished commercial look.
-No text overlays, no watermarks."""
+Casual, imperfect, unpolished.
+Looks like a spontaneous phone photo taken at home.
+Natural skin texture with visible pores and fine lines.
+Subtle skin redness and micro-blemishes allowed.
+
+NEGATIVE CONSTRAINTS (IMPORTANT):
+NO studio lighting
+NO beauty lighting
+NO professional photography
+NO influencer or ad poses
+NO symmetrical framing
+NO over-smoothed skin
+NO stock-photo aesthetic
+NO brand-forward composition
+"""
 
     return prompt
 
