@@ -61,19 +61,25 @@ python main.py list personas
 - `CreativeSpec`, `Persona`, `Product` data classes
 - Random selection logic with 50/50 audio/silent split
 
+**generation_engine/providers/**
+- `base.py`: Abstract `GenerationProvider` interface
+- `kie_ai.py`: Kie AI provider implementation
+- `__init__.py`: Provider factory (`get_provider()`)
+- Extensible architecture for adding new providers
+
 **generation_engine/image_gen.py**
 - Generates first frame (720x1280, 9:16 ratio)
-- Kie AI Nano Banana Pro ($0.05)
+- Uses configured provider (default: Kie AI Nano Banana Pro, $0.05)
 - Incorporates Sora 2 cinematography guidelines for consistent prompting
 
 **generation_engine/script_gen.py**
 - Generates 12-second scripts for audio videos
-- Kie AI Gemini Flash 3.0 ($0.00015)
+- Uses configured provider (default: Kie AI Gemini Flash 3.0, $0.00015)
 - Structured: Hook (0-2s) → Message (3-7s) → CTA (8-12s)
 
 **generation_engine/video_gen.py**
-- Silent videos: Kie AI Kling 2.6 ($0.79)
-- Audio videos: Kie AI Sora 2 Pro ($1.20)
+- Silent videos: Uses configured provider (default: Kie AI Kling 2.6, $0.79)
+- Audio videos: Uses configured provider (default: Kie AI Kling 2.6, $0.79)
 - Implements official Sora 2 prompting guidelines
 
 **generation_engine/approval_gate.py**
@@ -88,9 +94,10 @@ python main.py list personas
 - Helper functions for generating Sora-compliant prompts
 
 **generation_engine/config.py**
-- API key (Kie AI only), endpoint, directory structure
-- Cost constants, video settings (12s, 720x1280)
-- Kie AI base URL
+- API keys, endpoints, directory structure
+- Provider-specific cost tracking with `get_cost()` helper
+- Video settings (12s, 720x1280)
+- Environment variable configuration
 
 **main.py**
 - Orchestrates the full pipeline
@@ -99,10 +106,11 @@ python main.py list personas
 
 ### Key Design Patterns
 
-**Single API Provider:**
-- All models accessed through Kie AI API
-- Nano Banana Pro (images), Gemini Flash 3.0 (scripts), Kling 2.6 (silent), Sora 2 Pro (audio)
-- No fallback providers - simplified architecture
+**Provider Abstraction:**
+- All models accessed through a unified provider interface (`generation_engine/providers/`)
+- Default provider: Kie AI (Nano Banana Pro, Gemini Flash 3.0, Kling 2.6)
+- Models are configurable via environment variables
+- Easy to extend with new providers (Replicate, OpenAI, etc.)
 
 **Sora 2 Prompting Integration:**
 - All video/image prompts use official Sora 2 guidelines
@@ -129,13 +137,28 @@ output/
 
 ## API Provider Strategy
 
-**Kie AI** is the single provider for all AI models:
+**Provider Abstraction:**
+The engine uses a provider abstraction layer that allows configuration of different models for each generation purpose. Currently supports:
+- **Kie AI** (default): All-in-one provider for image, script, and video generation
+
+**Configuration:**
+Set provider and models via environment variables in `.env`:
+```bash
+GENERATION_PROVIDER=kie_ai
+IMAGE_MODEL=nano-banana-pro
+SCRIPT_MODEL=gemini-3-flash
+VIDEO_SILENT_MODEL=kling-2.6/image-to-video
+VIDEO_AUDIO_MODEL=kling-2.6/image-to-video
+```
+
+**Default Kie AI Models:**
 - Nano Banana Pro (images): $0.05
 - Gemini Flash 3.0 (scripts): $0.00015
 - Kling 2.6 (silent video): $0.79
-- Sora 2 Pro (audio video): $1.20
+- Kling 2.6 (audio video): $0.79
 
-**Single API Key:** Only `KIE_AI_API_KEY` is required. No fallback providers.
+**Extensibility:**
+Future providers (Replicate, OpenAI) can be added by implementing the `GenerationProvider` interface in `generation_engine/providers/`.
 
 ## Hardcoded Templates (MVP)
 
@@ -189,6 +212,45 @@ Always update `COSTS` dict in `config.py` when API pricing changes.
 - Regenerations allowed up to 3 times
 - Track all approval decisions in metadata
 
+## Changing Models or Providers
+
+The provider abstraction allows you to configure different models for each generation purpose:
+
+### Switching Models (Same Provider)
+Edit `.env` to change models while staying on Kie AI:
+```bash
+# Use different image model
+IMAGE_MODEL=nano-banana-pro-v2
+
+# Use different script model
+SCRIPT_MODEL=gemini-3.5-flash
+
+# Use different video models
+VIDEO_SILENT_MODEL=kling-3.0/image-to-video
+VIDEO_AUDIO_MODEL=sora-2-pro/image-to-video
+```
+
+### Switching Providers (Future)
+When additional providers are implemented, switch the entire provider:
+```bash
+# Switch to Replicate
+GENERATION_PROVIDER=replicate
+REPLICATE_API_TOKEN=your_token_here
+IMAGE_MODEL=stability-ai/sdxl
+SCRIPT_MODEL=meta/llama-3-70b-instruct
+VIDEO_SILENT_MODEL=minimax/video-01
+VIDEO_AUDIO_MODEL=minimax/video-01
+```
+
+### Cost Overrides
+Override default costs for custom pricing:
+```bash
+IMAGE_COST=0.10
+SCRIPT_COST=0.001
+VIDEO_SILENT_COST=1.50
+VIDEO_AUDIO_COST=2.00
+```
+
 ## Testing
 
 When testing new features:
@@ -196,6 +258,7 @@ When testing new features:
 2. Start with `--force-silent` (Kling is cheaper than Sora)
 3. Use `--angle` and `--persona` flags to test specific combinations
 4. Check `output/metadata/` for generation logs and costs
+5. Test model changes by updating `.env` and running a generation
 
 ## Future Integration Points
 

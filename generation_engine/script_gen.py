@@ -1,23 +1,12 @@
 """
 Script Generation for Audio Videos
 
-Generates natural-sounding, conversion-optimized dialogue using Gemini Flash 3.0 via Kie AI.
+Generates natural-sounding, conversion-optimized dialogue using configured provider.
 Scripts are structured for 12-second TikTok videos.
 """
 
-import time
-import requests
-from requests.exceptions import ConnectionError, ReadTimeout
-
-from .config import (
-    KIE_AI_API_KEY,
-    KIE_GEMINI_3_FLASH_BASE_URL,
-    COSTS,
-    KIE_AI_GEMINI_TIMEOUT_SECONDS,
-    KIE_AI_GEMINI_RETRIES,
-    KIE_AI_GEMINI_BACKOFF_SECONDS,
-)
 from .creative_spec import CreativeSpec
+from .providers import get_provider
 
 
 # =============================================================================
@@ -128,7 +117,7 @@ Write the 10-second script now:"""
 
 def generate_script(spec: CreativeSpec) -> tuple[str, float]:
     """
-    Generate a dialogue script for an audio video using Kie AI (Gemini Flash 3.0).
+    Generate a dialogue script for an audio video using configured provider.
 
     Args:
         spec: The creative spec (must have audio=True)
@@ -138,45 +127,27 @@ def generate_script(spec: CreativeSpec) -> tuple[str, float]:
 
     Raises:
         ValueError: If spec.audio is False
-        RuntimeError: If Kie AI API key is missing or API call fails
+        RuntimeError: If API call fails
     """
 
     if not spec.audio:
         raise ValueError("Script generation only applies to audio videos (spec.audio=True)")
 
-    if not KIE_AI_API_KEY:
-        raise RuntimeError("KIE_AI_API_KEY not found in environment variables")
-
     prompt = build_script_prompt(spec)
 
-    # Call Kie AI Gemini Flash 3.0
-    response = _post_gemini_with_retry(
-        payload={
-            "model": "gemini-3-flash",
-            "messages": [
-                {"role": "user", "content": prompt}
-            ],
-            "temperature": 0.8,
-        }
+    # Use provider abstraction
+    provider = get_provider()
+    script, cost = provider.generate_script(
+        prompt=prompt,
+        temperature=0.8
     )
-
-    if response.status_code != 200:
-        raise RuntimeError(f"Kie AI script generation failed: {response.text}")
-
-    result = response.json()
-    script = result["choices"][0]["message"]["content"].strip()
-
-    # Clean up any formatting artifacts
-    script = script.replace('"', '').replace("'", "'")
-
-    cost = COSTS["gemini_flash_script"]
 
     return script, cost
 
 
 def generate_script_variants(spec: CreativeSpec, count: int = 3) -> list[tuple[str, float]]:
     """
-    Generate multiple script variants for A/B testing using Kie AI.
+    Generate multiple script variants for A/B testing using configured provider.
 
     Args:
         spec: The creative spec
@@ -186,34 +157,22 @@ def generate_script_variants(spec: CreativeSpec, count: int = 3) -> list[tuple[s
         List of (script, cost) tuples
     """
 
-    if not KIE_AI_API_KEY:
-        raise RuntimeError("KIE_AI_API_KEY not found in environment variables")
-
     prompt = build_script_prompt(spec)
     prompt += f"\n\nGenerate {count} different variations of this script, separated by '---'."
 
-    response = _post_gemini_with_retry(
-        payload={
-            "model": "gemini-3-flash",
-            "messages": [
-                {"role": "user", "content": prompt}
-            ],
-            "temperature": 0.9,
-        }
+    # Use provider abstraction
+    provider = get_provider()
+    text, base_cost = provider.generate_script(
+        prompt=prompt,
+        temperature=0.9
     )
-
-    if response.status_code != 200:
-        raise RuntimeError(f"Kie AI script generation failed: {response.text}")
-
-    result = response.json()
-    text = result["choices"][0]["message"]["content"].strip()
 
     # Split variants
     variants = text.split("---")
     variants = [v.strip() for v in variants if v.strip()]
 
-    cost_per_variant = COSTS["gemini_flash_script"]
-    total_cost = cost_per_variant * 1.5  # Slightly more tokens for multiple variants
+    # Adjust cost for multiple variants (slightly more tokens)
+    total_cost = base_cost * 1.5
 
     return [(v, total_cost / len(variants)) for v in variants[:count]]
 
@@ -224,28 +183,3 @@ def get_script_prompt_preview(spec: CreativeSpec) -> str:
     Useful for debugging prompt quality.
     """
     return build_script_prompt(spec)
-
-
-def _post_gemini_with_retry(payload: dict) -> requests.Response:
-    last_error = None
-    for attempt in range(1, KIE_AI_GEMINI_RETRIES + 1):
-        try:
-            response = requests.post(
-                f"{KIE_GEMINI_3_FLASH_BASE_URL}/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {KIE_AI_API_KEY}",
-                    "Content-Type": "application/json",
-                },
-                json=payload,
-                timeout=KIE_AI_GEMINI_TIMEOUT_SECONDS,
-            )
-            last_error = None
-            return response
-        except (ReadTimeout, ConnectionError) as exc:
-            last_error = exc
-            if attempt < KIE_AI_GEMINI_RETRIES:
-                time.sleep(KIE_AI_GEMINI_BACKOFF_SECONDS * attempt)
-            else:
-                raise RuntimeError("Kie AI Gemini request timed out") from exc
-
-    raise RuntimeError("Kie AI Gemini request failed") from last_error

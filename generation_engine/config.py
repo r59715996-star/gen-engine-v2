@@ -30,13 +30,44 @@ VIDEO_WIDTH = 720
 VIDEO_HEIGHT = 1280
 VIDEO_ASPECT_RATIO = "9:16"
 
-# Cost tracking (USD) - Kie AI only
+# Cost tracking (USD) - Legacy compatibility
+# NOTE: These are kept for backward compatibility with existing code.
+# New code should use provider-specific costs from get_provider().
 COSTS = {
     "nano_banana_image": 0.05,  # Kie AI - Nano Banana Pro
     "gemini_flash_script": 0.00015,  # Kie AI - Gemini Flash 3.0
     "kling_video": 0.79,  # Kie AI - Kling 2.6
     "sora_video": 1.20,  # Kie AI - Sora 2 Pro
 }
+
+# Provider-specific cost structure (configurable via env vars)
+PROVIDER_COSTS = {
+    "kie_ai": {
+        "image": float(os.getenv("IMAGE_COST", "0.05")),
+        "script": float(os.getenv("SCRIPT_COST", "0.00015")),
+        "video_silent": float(os.getenv("VIDEO_SILENT_COST", "0.79")),
+        "video_audio": float(os.getenv("VIDEO_AUDIO_COST", "0.79")),
+    },
+    "replicate": {
+        "image": float(os.getenv("IMAGE_COST", "0.03")),
+        "script": float(os.getenv("SCRIPT_COST", "0.01")),
+        "video_silent": float(os.getenv("VIDEO_SILENT_COST", "2.50")),
+        "video_audio": float(os.getenv("VIDEO_AUDIO_COST", "2.50")),
+    },
+}
+
+
+def get_cost(task_type: str) -> float:
+    """Get cost for task type from current provider.
+
+    Args:
+        task_type: One of "image", "script", "video_silent", "video_audio"
+
+    Returns:
+        Cost in USD
+    """
+    provider = os.getenv("GENERATION_PROVIDER", "kie_ai")
+    return PROVIDER_COSTS.get(provider, PROVIDER_COSTS["kie_ai"])[task_type]
 
 # API endpoint
 KIE_AI_BASE_URL = "https://api.kie.ai/api/v1"

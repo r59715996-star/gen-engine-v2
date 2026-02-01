@@ -1,19 +1,15 @@
 """
 Video Generation
 
-Generates final videos from first frame + script using Kie AI.
-- Videos (silent or audio): Kling 2.6 via Kie AI
+Generates final videos from first frame + script using configured provider.
 Incorporates official Sora 2 prompting guidelines for optimal results.
 """
 
-import requests
 from pathlib import Path
 
 from .config import (
     VIDEOS_DIR,
     VIDEO_DURATION_SECONDS,
-    COSTS,
-    KIE_AI_TIMEOUT_SECONDS,
 )
 from .creative_spec import CreativeSpec
 from .sora_guidelines import (
@@ -24,8 +20,7 @@ from .sora_guidelines import (
     get_audio_cues,
     COLOR_PALETTES,
 )
-from .kie_api import create_kie_task, poll_kie_task_result
-from .kie_file_upload import upload_file_base64
+from .providers import get_provider
 
 
 # =============================================================================
@@ -207,10 +202,10 @@ def generate_kling_video(
     prompt_override: str | None = None,
 ) -> tuple[Path, float]:
     """
-    Generate a video using Kling 2.6 via Kie AI.
+    Generate a video using configured provider.
 
     Args:
-        spec: Creative spec (should have audio=False)
+        spec: Creative spec
         first_frame_path: Path to the first frame image
         save_path: Optional output path
         sound: Whether to enable audio generation
@@ -220,33 +215,22 @@ def generate_kling_video(
         Tuple of (video path, cost in USD)
     """
 
-    image_url = upload_file_base64(first_frame_path, upload_path="images/frames")
     prompt = prompt_override or build_visual_prompt(spec)
 
-    # Create Kie AI video generation task
-    task_id = create_kie_task(
-        model="kling-2.6/image-to-video",
-        input_params={
-            "prompt": prompt,
-            "image_urls": [image_url],
-            "sound": sound,
-            "duration": str(VIDEO_DURATION_SECONDS),
-        },
+    # Use provider abstraction
+    provider = get_provider()
+    video_url, cost = provider.generate_video(
+        prompt=prompt,
+        image_path=first_frame_path,
+        audio=sound,
+        duration=VIDEO_DURATION_SECONDS
     )
-
-    # Poll for completion
-    result_urls = poll_kie_task_result(task_id, poll_interval=10, max_wait=600)
-    video_url = result_urls[0]
 
     # Download video
     if save_path is None:
         save_path = VIDEOS_DIR / f"{spec.spec_id}.mp4"
 
-    video_response = requests.get(video_url, timeout=KIE_AI_TIMEOUT_SECONDS)
-    with open(save_path, "wb") as f:
-        f.write(video_response.content)
-
-    cost = COSTS["kling_video"]
+    provider.download_result(video_url, save_path)
 
     return save_path, cost
 

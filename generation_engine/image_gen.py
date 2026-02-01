@@ -1,23 +1,16 @@
 """
 First Frame Image Generation
 
-Generates the opening frame for video generation using Kie AI (Nano Banana Pro).
+Generates the opening frame for video generation using configured provider.
 Decomposes TikTok video elements for maximum control.
 Incorporates Sora 2 cinematography guidelines for consistency.
 """
 
-import requests
 from pathlib import Path
-from PIL import Image
-import io
 
 from .config import (
     FRAMES_DIR,
-    VIDEO_WIDTH,
-    VIDEO_HEIGHT,
-    COSTS,
     VIDEO_ASPECT_RATIO,
-    KIE_AI_TIMEOUT_SECONDS,
 )
 from .creative_spec import CreativeSpec
 from .sora_guidelines import (
@@ -25,7 +18,7 @@ from .sora_guidelines import (
     get_cinematography_style,
     COLOR_PALETTES,
 )
-from .kie_api import create_kie_task, poll_kie_task_result
+from .providers import get_provider
 
 
 # =============================================================================
@@ -175,7 +168,7 @@ def generate_first_frame(
     save_path: Path = None,
 ) -> tuple[Path, float]:
     """
-    Generate the first frame image using Kie AI (Nano Banana Pro).
+    Generate the first frame image using configured provider.
 
     Args:
         spec: The creative spec defining the video concept
@@ -187,37 +180,19 @@ def generate_first_frame(
 
     prompt = build_image_prompt(spec)
 
-    # Create Kie AI image generation task
-    task_id = create_kie_task(
-        model="nano-banana-pro",
-        input_params={
-            "prompt": prompt,
-            "image_input": [],
-            "aspect_ratio": VIDEO_ASPECT_RATIO,
-            "resolution": "1K",
-            "output_format": "png",
-        },
+    # Use provider abstraction
+    provider = get_provider()
+    image_url, cost = provider.generate_image(
+        prompt=prompt,
+        aspect_ratio=VIDEO_ASPECT_RATIO,
+        resolution="1K"
     )
-
-    # Poll for completion
-    result_urls = poll_kie_task_result(task_id, poll_interval=5, max_wait=120)
-    image_url = result_urls[0]
-
-    # Download image
-    img_response = requests.get(image_url, timeout=KIE_AI_TIMEOUT_SECONDS)
-    image = Image.open(io.BytesIO(img_response.content))
-
-    # Ensure correct dimensions
-    if image.size != (VIDEO_WIDTH, VIDEO_HEIGHT):
-        image = image.resize((VIDEO_WIDTH, VIDEO_HEIGHT), Image.Resampling.LANCZOS)
 
     # Save image
     if save_path is None:
         save_path = FRAMES_DIR / f"{spec.spec_id}.png"
 
-    image.save(save_path, "PNG")
-
-    cost = COSTS["nano_banana_image"]
+    provider.download_result(image_url, save_path)
 
     return save_path, cost
 
