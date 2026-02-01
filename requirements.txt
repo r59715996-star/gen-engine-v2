@@ -1,0 +1,4 @@
+# Generation Engine Dependencies
+requests                # HTTP client (Kie AI API)
+pillow                  # Image processing
+python-dotenv           # Environment variables
