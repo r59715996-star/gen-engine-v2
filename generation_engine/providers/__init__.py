@@ -11,6 +11,7 @@ import os
 from typing import Optional
 from .base import GenerationProvider
 from .kie_ai import KieAIProvider
+from .replicate import ReplicateProvider
 
 
 def get_provider() -> GenerationProvider:
@@ -57,8 +58,24 @@ def get_provider() -> GenerationProvider:
         return KieAIProvider(config)
 
     elif provider_name == "replicate":
-        # Future: ReplicateProvider implementation
-        raise NotImplementedError("Replicate provider not yet implemented")
+        config = {
+            "image_model": os.getenv("IMAGE_MODEL", "google/nano-banana-pro"),
+            "script_model": os.getenv("SCRIPT_MODEL", "google/gemini-3-flash"),
+            "video_silent_model": os.getenv("VIDEO_SILENT_MODEL", "google/veo-3.1-fast"),
+            "video_audio_model": os.getenv("VIDEO_AUDIO_MODEL", "google/veo-3.1-fast"),
+        }
+
+        # Add optional cost overrides
+        if os.getenv("IMAGE_COST"):
+            config["image_cost"] = float(os.getenv("IMAGE_COST"))
+        if os.getenv("SCRIPT_COST"):
+            config["script_cost"] = float(os.getenv("SCRIPT_COST"))
+        if os.getenv("VIDEO_SILENT_COST"):
+            config["video_silent_cost"] = float(os.getenv("VIDEO_SILENT_COST"))
+        if os.getenv("VIDEO_AUDIO_COST"):
+            config["video_audio_cost"] = float(os.getenv("VIDEO_AUDIO_COST"))
+
+        return ReplicateProvider(config)
 
     elif provider_name == "openai":
         # Future: OpenAIProvider implementation

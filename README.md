@@ -1,173 +1,127 @@
-# Generation Engine
+# Gen Engine V2
 
-Video content generation pipeline for TikTok UGC videos with Sora 2 guidelines integration.
+AI video generation pipeline for TikTok UGC content. Takes a product name and generates a complete short-form video — first frame, script, and final video — through a provider-agnostic abstraction layer with human approval gates before expensive generation steps.
 
-## Overview
+**Why V2:** V1 was config-file driven (pass a JSON, get a video). V2 adds creative intelligence — it generates the creative spec itself (angle, persona, accent, audio strategy) from hardcoded marketing templates, then routes through Sora 2 prompting guidelines for cinema-quality output.
 
-This is a sub-module of the Control Plane that generates UGC-style videos from structured creative specs.
-
-**Pipeline:**
-```
-Creative Spec → Image Generation → Script Generation → [Approval Gate] → Video Generation
-```
-
-**Key Features:**
-- Dual video types: Silent (Kling 2.6, $0.79) and Audio (Sora 2 Pro, $1.20)
-- **Official Sora 2 prompting guidelines** integrated for optimal video quality
-- **Single API provider:** Kie AI (Nano Banana Pro, Gemini Flash 3.0, Kling 2.6, Sora 2 Pro)
-- Human approval gate before expensive video generation
-- Hardcoded angle/persona templates for MVP
-- CLI-based review interface
-
-## Setup
-
-1. Clone the repo and install dependencies:
-```bash
-cd ~/gen-engine
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-```
-
-2. Copy `.env.example` to `.env` and add your API key:
-```bash
-cp .env.example .env
-# Edit .env with your Kie AI API key
-```
-
-3. Required API key:
-- `KIE_AI_API_KEY` - All-in-one provider for:
-  - Nano Banana Pro (image generation)
-  - Gemini Flash 3.0 (script generation)
-  - Kling 2.6 (silent videos)
-  - Sora 2 Pro (audio videos)
-
-## Usage
-
-### Generate a video
-```bash
-python main.py generate --product "Vitamin D3 Gummies" --category "health_supplement"
-```
-
-### Force audio/silent mode
-```bash
-# Force audio video (Sora 2, $1.20)
-python main.py generate --product "Yoga Mat" --category "fitness" --force-audio
-
-# Force silent video (Kling, $0.79)
-python main.py generate --product "Coffee Maker" --category "kitchen" --force-silent
-```
-
-### Skip video generation (test image/script only)
-```bash
-python main.py generate --product "Test Product" --category "test" --skip-video
-```
-
-### List available options
-```bash
-python main.py list angles
-python main.py list personas
-```
-
-## File Structure
+## Pipeline
 
 ```
-gen-engine/
-├── generation_engine/
-│   ├── __init__.py
-│   ├── config.py           # API key, settings, Kie AI endpoint
-│   ├── creative_spec.py    # Spec generation (angles, personas)
-│   ├── sora_guidelines.py  # Official Sora 2 prompting best practices
-│   ├── image_gen.py        # Kie AI Nano Banana Pro integration
-│   ├── script_gen.py       # Kie AI Gemini Flash 3.0 integration
-│   ├── video_gen.py        # Kie AI Kling 2.6 & Sora 2 Pro integration
-│   └── approval_gate.py    # CLI review interface
-├── main.py                 # Orchestrator
-├── requirements.txt
-├── .env.example
-├── README.md
-├── DESIGN.md
-└── output/                 # Generated files
-    ├── frames/             # First frame images
-    ├── videos/             # Generated videos
-    └── metadata/           # Generation metadata
+Product + Category
+    |
+[1. Creative Spec] ── select angle (7 options) + persona (5 archetypes) + audio flag (50/50)
+    |
+[2. Image Gen] ───── Nano Banana Pro → 720x1280 first frame ($0.05)
+    |
+[3. Script Gen] ──── Gemini Flash 3.0 → 12s dialogue: hook → message → CTA ($0.00015)
+    |
+[4. Approval Gate] ─ CLI review: approve / reject / regenerate image / regenerate script
+    |
+[5. Video Gen] ───── Kling 2.6 or Sora 2 Pro → 720x1280 MP4, 12 seconds ($0.79-$1.20)
+    |
+Output: MP4 + metadata JSON with full spec, costs, approval status
 ```
 
-## Approval Gate
+### Creative spec generation
 
-Before generating the expensive video ($0.79-$1.20), you'll review:
-- Creative spec (angle, persona, audio flag)
-- First frame image (opens in default viewer)
-- Script (if audio video)
-- Cost estimate
+Each video gets a randomly selected "DNA":
 
-Options:
-- `[a]` Approve - Generate video
-- `[r]` Reject - Skip this spec
-- `[i]` Regenerate Image - Try new first frame
-- `[s]` Regenerate Script - Try new script
-- `[q]` Quit - Exit session
+**Angles** (what story to tell):
+- `objection_handling_comment` — responding to a skeptical TikTok comment
+- `personal_experience_transformation` — before/after story
+- `product_demo_before_after` — visual transformation demo
+- `authority_secret` — expert knowledge reveal
+- + 3 more
 
-## Cost Breakdown (Kie AI All-in-One)
+**Personas** (who's telling it):
+- `fit_mom_enthusiast` (25-34F, energy 8)
+- `young_professional_skeptic` (25-34M, energy 5)
+- `wellness_enthusiast` (18-24F, energy 9)
+- + 2 more
+
+**Dual video types:** 50% silent (visual storytelling, Kling 2.6) / 50% audio (synced speech, Sora 2 Pro)
+
+### Sora 2 prompting integration
+
+All video prompts follow official OpenAI Sora 2 guidelines:
+- Professional cinematography terminology (camera movement, lighting, depth of field)
+- Granular action beats with specific timing
+- Dialogue in dedicated blocks below visual description
+- 3-5 anchor colors for consistency
+- Audio cues with LUFS level specifications
+
+## Provider abstraction
+
+```
+[Provider Interface]
+    |
+    ├── Kie AI (default) ── Nano Banana Pro, Gemini Flash 3.0, Kling 2.6, Sora 2 Pro
+    ├── Replicate ───────── Veo 3.1, Nano Banana Pro (via Replicate API)
+    └── (extensible) ────── implement GenerationProvider interface
+```
+
+Switch providers with one env var change — no code modifications needed.
+
+### Cost per video
 
 | Component | Model | Cost |
 |-----------|-------|------|
 | Image | Nano Banana Pro | $0.05 |
 | Script | Gemini Flash 3.0 | $0.00015 |
-| Video - Silent | Kling 2.6 | $0.79 |
-| Video - Audio | Sora 2 Pro | $1.20 |
-| **Average per video** | | **$0.99** |
+| Video (silent) | Kling 2.6 | $0.79 |
+| Video (audio) | Sora 2 Pro | $1.20 |
+| **Average** | | **~$0.99** |
 
-All models accessed through single Kie AI API.
+## Setup
 
-## Sora 2 Prompting Guidelines Integration
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+# Add your API keys to .env
+```
 
-This system incorporates **official OpenAI Sora 2 prompting best practices** for maximum video quality:
+Required:
+```bash
+KIE_AI_API_KEY=...              # default provider
+# OR
+GENERATION_PROVIDER=replicate
+REPLICATE_API_TOKEN=...         # alternative provider
+```
 
-**Cinematography Guidelines:**
-- Precise camera & framing terminology (wide establishing shot, eye level)
-- Specific lighting with color temperature (soft window light, warm lamp fill)
-- Professional terminology (anamorphic lens, shallow DOF, 180° shutter)
-- Granular action beats (actor takes four steps, pauses, pulls curtain)
+## Usage
 
-**Dialogue & Audio:**
-- Dialogue in dedicated blocks below prose description
-- Natural speech patterns with specific accent control
-- Audio cues with LUFS levels (-20 to -28 LUFS for ambient)
-- Native audio generation synced with visuals
+```bash
+# Generate a video (random angle/persona)
+python main.py generate --product "Vitamin D3 Gummies" --category "health_supplement"
 
-**Color & Style:**
-- 3-5 anchor colors for consistency
-- Color palettes matched to persona energy levels
-- iPhone capture aesthetic with natural imperfections
+# Force audio video (Sora 2 Pro, $1.20)
+python main.py generate --product "Yoga Mat" --category "fitness" --force-audio
 
-**Sources:**
-- [Sora 2 Prompting Guide (OpenAI Cookbook)](https://cookbook.openai.com/examples/sora/sora2_prompting_guide)
-- [WaveSpeedAI: Sora 2 Tips 2026](https://wavespeed.ai/blog/posts/sora-2-prompting-tips-better-videos-2026/)
-- [Atlabs: Best Practices 2026](https://www.atlabs.ai/blog/sora-2-prompt-guide)
+# Force silent video (Kling 2.6, $0.79)
+python main.py generate --product "Coffee Maker" --category "kitchen" --force-silent
 
-## Hardcoded Templates (MVP)
+# Test image + script only (skip expensive video gen)
+python main.py generate --product "Test" --category "test" --skip-video
 
-### Angles (7 options)
-- `objection_handling_comment` - Responding to skeptical comment
-- `personal_experience_transformation` - Before/after story
-- `personal_experience_discovery` - Discovery moment
-- `product_demo_before_after` - Visual transformation
-- `product_demo_howto` - Tutorial/how-to
-- `social_proof_everyone` - Leveraging popularity
-- `authority_secret` - Expert knowledge reveal
+# Force specific creative spec
+python main.py generate --product "Product" --category "test" \
+  --angle objection_handling_comment --persona fit_mom_enthusiast
 
-### Personas (5 archetypes)
-- `fit_mom_enthusiast` - Relatable wellness mom
-- `young_professional_skeptic` - Initially skeptical convert
-- `wellness_enthusiast` - High-energy influencer type
-- `practical_dad` - No-nonsense practical guy
-- `health_conscious_professional` - Professional who prioritizes health
+# List available angles/personas
+python main.py list angles
+python main.py list personas
+```
 
-## Next Steps
+## Adding a new provider
 
-1. Test end-to-end with 1 product
-2. Validate API integrations
-3. Generate 10 test videos (5 silent, 5 audio)
-4. Refine prompts based on output quality
-5. Integrate with Control Plane posting/measurement
+```python
+# generation_engine/providers/my_provider.py
+class MyProvider(GenerationProvider):
+    def generate_image(self, prompt, aspect_ratio, resolution) -> tuple[str, float]: ...
+    def generate_script(self, prompt, temperature) -> tuple[str, float]: ...
+    def generate_video(self, prompt, image_path, audio, duration) -> tuple[str, float]: ...
+    def download_result(self, url, save_path) -> Path: ...
+```
+
+Register in `providers/__init__.py`, set `GENERATION_PROVIDER=my_provider` in `.env`.

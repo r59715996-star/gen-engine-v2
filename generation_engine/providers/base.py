@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Tuple
+from typing import Tuple, Any
 
 
 class GenerationProvider(ABC):
@@ -73,11 +73,11 @@ class GenerationProvider(ABC):
         pass
 
     @abstractmethod
-    def download_result(self, url: str, save_path: Path) -> Path:
-        """Download generated asset from URL.
+    def download_result(self, url: Any, save_path: Path) -> Path:
+        """Download generated asset from URL or provider output.
 
         Args:
-            url: URL to download from
+            url: URL string or provider-specific output handle
             save_path: Local path to save the file
 
         Returns:
